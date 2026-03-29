@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Погода</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 30px 15px;
+            color: #fff;
+        }
+        .container {
+            max-width: 700px;
+            width: 100%;
+        }
+        .card {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 20px;
+        }
+        /* Шапка */
+        .header {
+            text-align: center;
+        }
+        .header img.flag {
+            width: 48px;
+            border-radius: 4px;
+            margin-bottom: 8px;
+        }
+        .header h1 {
+            font-size: 22px;
+            font-weight: 600;
+        }
+        .header p {
+            opacity: 0.8;
+            font-size: 14px;
+        }
+        /* Текущая погода */
+        .current {
+            text-align: center;
+        }
+        .current img {
+            width: 100px;
+        }
+        .current .temp {
+            font-size: 64px;
+            font-weight: 700;
+            line-height: 1;
+        }
+        .current .desc {
+            font-size: 18px;
+            text-transform: capitalize;
+            margin: 5px 0 15px;
+            opacity: 0.9;
+        }
+        .current .feels {
+            font-size: 14px;
+            opacity: 0.7;
+        }
+        /* Детали */
+        .details {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            text-align: center;
+        }
+        .details .item {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 15px 10px;
+        }
+        .details .label {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-bottom: 5px;
+        }
+        .details .value {
+            font-size: 20px;
+            font-weight: 600;
+        }
+        /* Прогноз */
+        .forecast-title {
+            font-size: 16px;
+            margin-bottom: 12px;
+            opacity: 0.8;
+        }
+        .forecast-list {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            text-align: center;
+        }
+        .forecast-list .day {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px 5px;
+        }
+        .forecast-list .day-name {
+            font-size: 12px;
+            opacity: 0.7;
+        }
+        .forecast-list img {
+            width: 40px;
+        }
+        .forecast-list .day-temp {
+            font-size: 16px;
+            font-weight: 600;
+        }
+        /* Карта */
+        #map {
+            height: 200px;
+            border-radius: 12px;
+        }
+        /* Загрузка */
+        .loading {
+            text-align: center;
+            padding: 60px;
+            font-size: 18px;
+            opacity: 0.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container" id="app">
+        <div class="card loading">Загрузка погоды...</div>
+    </div>
+    <script>
+        const DAYS = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+        function iconUrl(code) {
+            return `https://openweathermap.org/img/wn/${code}@2x.png`;
+        }
+        function flagUrl(countryCode) {
+            return `https://flagcdn.com/w80/${countryCode.toLowerCase()}.png`;
+        }
+        async function loadWeather() {
+            const res = await fetch('/api/weather');
+            const data = await res.json();
+            const loc = data.location;
+            const cur = data.current;
+            let forecastHTML = data.forecast.map(d => {
+                const date = new Date(d.date);
+                return `
+                    <div class="day">
+                        <div class="day-name">${DAYS[date.getDay()]}</div>
+                        <img src="${iconUrl(d.icon)}" alt="">
+                        <div class="day-temp">${d.temp}°</div>
+                    </div>`;
+            }).join('');
+            document.getElementById('app').innerHTML = `
+                <div class="card header">
+                    <img class="flag" src="${flagUrl(loc.country_code)}" alt="flag">
+                    <h1>${loc.city}, ${loc.country}</h1>
+                    <p>Определено по вашему IP / VPN</p>
+                </div>
+                <div class="card current">
+                    <img src="${iconUrl(cur.icon)}" alt="weather">
+                    <div class="temp">${cur.temp}°C</div>
+                    <div class="desc">${cur.description}</div>
+                    <div class="feels">Ощущается как ${cur.feels_like}°C</div>
+                </div>
+                <div class="card details">
+                    <div class="item">
+                        <div class="label">Ветер</div>
+                        <div class="value">${cur.wind} м/с</div>
+                    </div>
+                    <div class="item">
+                        <div class="label">Влажность</div>
+                        <div class="value">${cur.humidity}%</div>
+                    </div>
+                    <div class="item">
+                        <div class="label">Давление</div>
+                        <div class="value">${cur.pressure} гПа</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="forecast-title">Прогноз на 5 дней</div>
+                    <div class="forecast-list">${forecastHTML}</div>
+                </div>
+                <div class="card">
+                    <div id="map"></div>
+                </div>`;
+            // Карта
+            const map = L.map('map').setView([loc.lat, loc.lon], 10);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            L.marker([loc.lat, loc.lon]).addTo(map).bindPopup(`${loc.city} — ${cur.temp}°C`).openPopup();
+        }
+        loadWeather();
+    </script>
+</body>
+</html>
